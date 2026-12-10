@@ -14,20 +14,12 @@ from flask import (Flask, render_template, request, redirect, url_for, flash,
 #import mock_data as mock  # TODO: remove once real queries are in place
 import os, sqlite3
 
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(os.path.join(app.root_path), "soccer.db")
-        g.db.row_factory = sqlite3.Row
-    return g.db
-
-@app.teardown_appcontext
-def close_db(e):
-    db = g.pop("db", None)
-    if db is not None:
-        db.close()
-        
 app = Flask(__name__)
 app.secret_key = "dev"  # needed for flash() messages
+
+DATABASE = os.path.join(app.root_path, "soccer.db")
+
+    
 
 # Allowed values used to build dropdowns in the forms.
 POSITIONS = ["Goalkeeper", "Defender", "Midfielder", "Forward"]
@@ -46,7 +38,43 @@ def inject_choices():
         me=g.get("me"),
     )
 
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row
+    return g.db
 
+@app.teardown_appcontext
+def close_db(e):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+    
+    
+def query(sql, params = (), one = False):
+    """Select query return list of nodes"""
+    
+    rows = get_db().execute(sql, params).fetchall()
+    if one:
+        if rows:
+            return rows[0]
+        else:
+            return None
+    return rows
+
+def execute(sql, params=()):
+    """Insert, Update, Delete"""
+    db = get_db()
+    cursor = db.execute(sql, params)
+    db.commit()
+    return cursor
+
+def blank_to_none(value):
+    """Convert empty values to NULL"""
+    if value:
+        return value.strip()
+    else:
+        return None
 
 @app.before_request
 def load_me():
