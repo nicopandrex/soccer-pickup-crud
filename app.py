@@ -75,6 +75,35 @@ def blank_to_none(value):
         return value.strip()
     else:
         return None
+    
+
+
+#Game selection  and other shared queries
+
+GAME_SELECT = """SELECT g.game_id, g.game_date, g.start_time, g.status, g.venue_id,
+       v.name AS venue_name, g.organizer_id, p.name AS organizer_name,
+       (SELECT COUNT(*) FROM registration r
+         WHERE r.game_id = g.game_id AND r.team = 'Red'  AND r.status = 'registered') AS red_count,
+       (SELECT COUNT(*) FROM registration r
+         WHERE r.game_id = g.game_id AND r.team = 'Blue' AND r.status = 'registered') AS blue_count
+FROM game g
+LEFT JOIN venue  v ON v.venue_id  = g.venue_id
+LEFT JOIN player p ON p.player_id = g.organizer_id"""
+
+PLAYER_BY_ID = "SELECT * FROM player where player_id = ?"
+
+#player's games played
+
+PLAYER_HISTORY = """
+    SELECT r.game_id, gm.game_date, gm.start_time, v.name AS venue_name,
+           gm.status AS game_status, r.team, r.status, r.signup_time
+    FROM registration r
+    JOIN game gm      ON gm.game_id = r.game_id
+    LEFT JOIN venue v ON v.venue_id = gm.venue_id
+    WHERE r.player_id = ?
+    ORDER BY gm.game_date DESC, gm.start_time DESC
+"""
+
 
 @app.before_request
 def load_me():
