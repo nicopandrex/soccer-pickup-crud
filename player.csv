@@ -1,0 +1,17 @@
+player_id,name,email,gender,position
+1,Marcus Johnson,marcus.johnson@example.com,Male,Midfielder
+2,Sofia Ramirez,sofia.ramirez@example.com,Female,Forward
+3,Daniel Kim,daniel.kim@example.com,Male,Defender
+4,Aisha Patel,aisha.patel@example.com,Female,Goalkeeper
+5,Liam O'Connor,liam.oconnor@example.com,Male,
+6,Priya Sharma,priya.sharma@example.com,Female,Midfielder
+7,Jamal Brooks,jamal.brooks@example.com,Male,Forward
+8,Emily Chen,emily.chen@example.com,Female,Defender
+9,Carlos Mendez,carlos.mendez@example.com,Male,Goalkeeper
+10,Hannah Weiss,hannah.weiss@example.com,Female,
+11,Tyler Nguyen,tyler.nguyen@example.com,Non-binary,Midfielder
+12,Zoe Williams,zoe.williams@example.com,Female,Forward
+13,Omar Haddad,omar.haddad@example.com,Male,Defender
+14,Grace Thompson,grace.thompson@example.com,Female,Midfielder
+15,Ben Foster,ben.foster@example.com,Male,
+16,Nina Petrova,nina.petrova@example.com,Female,Forward
