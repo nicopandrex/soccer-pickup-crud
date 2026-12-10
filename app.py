@@ -188,14 +188,23 @@ def index():
     return render_template("index.html", upcoming_games=upcoming, stats=stats)
 
 
-# ---------------------------------------------------------------- players
+# players routes
 @app.route("/players")
 def players_list():
-    """Needs: players -> list of {player_id, name, email, gender, position, games_played}.
-    Optional ?q= quick filter by name."""
-    q = request.args.get("q", "")
-    # TODO (SQL)
-    return render_template("players/list.html", players=mock.PLAYERS, q=q)
+    q = request.args.get("q", "").strip()
+    sql = """
+        SELECT p.player_id, p.name, p.email, p.gender, p.position,
+               COUNT(r.game_id) AS games_played
+        FROM player p
+        LEFT JOIN registration r
+               ON r.player_id = p.player_id AND r.status = 'registered'
+    """
+    params = []
+    if q:
+        sql += " WHERE p.name LIKE ?"
+        params.append(f"%{q}%")
+    sql += " GROUP BY p.player_id ORDER BY p.name"
+    return render_template("players/list.html", players=query(sql, params), q=q)
 
 
 @app.route("/players/new")
@@ -205,39 +214,52 @@ def players_new():
 
 @app.route("/players", methods=["POST"])
 def players_create():
-    """Form fields: name, email, gender, position."""
-    # TODO (SQL): INSERT using request.form
-    flash(f"Player '{request.form.get('name')}' created.", "success")
+    execute(
+        "INSERT INTO player (name, email, gender, position) VALUES (?, ?, ?, ?)",
+        player_form_values(),
+    )
+    flash(f"Player '{request.form['name']}' created.", "success")
     return redirect(url_for("players_list"))
 
 
 @app.route("/players/<int:player_id>")
 def players_detail(player_id):
-    """Needs: player, history -> list of {game_id, game_date, start_time,
-    venue_name, game_status, team, status, signup_time}."""
-    # TODO (SQL)
-    player = mock.find(mock.PLAYERS, "player_id", player_id) or abort(404)
-    history = mock.player_history(player_id)
+    player = get_player_or_404(player_id)
+    history = query(PLAYER_HISTORY, (player_id,))
     return render_template("players/detail.html", player=player, history=history)
 
 
 @app.route("/players/<int:player_id>/edit")
 def players_edit(player_id):
-    # TODO (SQL)
-    player = mock.find(mock.PLAYERS, "player_id", player_id) or abort(404)
-    return render_template("players/form.html", player=player)
+    return render_template("players/form.html", player=get_player_or_404(player_id))
 
 
 @app.route("/players/<int:player_id>/update", methods=["POST"])
 def players_update(player_id):
-    # TODO (SQL): UPDATE using request.form
+    execute(
+        "UPDATE player SET name = ?, email = ?, gender = ?, position = ? WHERE player_id = ?",
+        player_form_values() + (player_id,),
+    )
     flash("Player updated.", "success")
     return redirect(url_for("players_detail", player_id=player_id))
 
 
 @app.route("/players/<int:player_id>/delete", methods=["POST"])
 def players_delete(player_id):
-    # TODO (SQL): DELETE (decide what happens to their registrations / organized games)
+    # A game must have an organizer (organizer_id is NOT NULL), so block the delete.
+    organized = query("SELECT COUNT(*) AS n FROM game WHERE organizer_id = ?",
+                      (player_id,), one=True)["n"]
+    if organized:
+        flash(f"Can't delete: this player organizes {organized} game(s). "
+              "Change the organizer or delete those games first.", "error")
+        return redirect(url_for("players_detail", player_id=player_id))
+
+    db = get_db()
+    db.execute("DELETE FROM registration WHERE player_id = ?", (player_id,))
+    db.execute("DELETE FROM player WHERE player_id = ?", (player_id,))
+    db.commit()
+    if session.get("me") == player_id:
+        session.pop("me")
     flash("Player deleted.", "success")
     return redirect(url_for("players_list"))
 
