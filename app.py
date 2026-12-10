@@ -176,15 +176,18 @@ def me_signout():
     return redirect(url_for("index"))
 
 
-# ---------------------------------------------------------------- dashboard
+#dashboard
+@app.route("/")
 @app.route("/")
 def index():
-    """Needs: upcoming_games (scheduled games, soonest first, same shape as
-    games_list), and stats dict {players, venues, upcoming, registrations}."""
-    # TODO (SQL)
-    upcoming = [g for g in mock.GAMES if g["status"] == "scheduled"]
-    stats = dict(players=len(mock.PLAYERS), venues=len(mock.VENUES),
-                 upcoming=len(upcoming), registrations=len(mock.REGISTRATIONS))
+    upcoming = query(GAME_SELECT +
+                     " WHERE gm.status = 'scheduled' ORDER BY gm.game_date, gm.start_time")
+    stats = query("""
+        SELECT (SELECT COUNT(*) FROM player) AS players,
+               (SELECT COUNT(*) FROM venue) AS venues,
+               (SELECT COUNT(*) FROM game WHERE status = 'scheduled') AS upcoming,
+               (SELECT COUNT(*) FROM registration) AS registrations
+    """, one=True)
     return render_template("index.html", upcoming_games=upcoming, stats=stats)
 
 
@@ -342,92 +345,108 @@ def venues_delete(venue_id):
     flash("Venue deleted.", "success")
     return redirect(url_for("venues_list"))
 
-# ---------------------------------------------------------------- games
+# games
+
+def game_dropdowns():
+    """Venues and players dropdown"""
+    venues = query("SELECT venue_id, name, city, state FROM venue ORDER BY name")
+    players = query("SELECT player_id, name FROM player ORDER BY name")
+    return venues, players
+
+
+def game_form_values():
+    
+    f = request.form
+    start = f["start_time"]
+    if len(start) == 5:            # time conversion
+        start += ":00"
+    return (f["game_date"], start, f.get("status") or "scheduled",
+            int(f["venue_id"]), int(f["organizer_id"]))
+
 @app.route("/games")
 def games_list():
-    """Needs: games -> list of {game_id, game_date, start_time, status, venue_id,
-    venue_name, organizer_id, organizer_name, red_count, blue_count}.
-    Optional ?status= filter."""
     status = request.args.get("status", "")
-    # TODO (SQL)
-    games = [g for g in mock.GAMES if not status or g["status"] == status]
+    if status:
+        games = query(GAME_SELECT +
+                      " WHERE gm.status = ? ORDER BY gm.game_date DESC, gm.start_time DESC",
+                      (status,))
+    else:
+        games = query(GAME_SELECT + " ORDER BY gm.game_date DESC, gm.start_time DESC")
     return render_template("games/list.html", games=games, status=status)
 
 
 @app.route("/games/new")
 def games_new():
-    """Needs: venues and players for the dropdowns."""
-    # TODO (SQL)
-    return render_template("games/form.html", game=None,
-                           venues=mock.VENUES, players=mock.PLAYERS)
+    venues, players = game_dropdowns()
+    return render_template("games/form.html", game=None, venues=venues, players=players)
 
 
 @app.route("/games", methods=["POST"])
 def games_create():
-    """Form fields: game_date, start_time, venue_id, organizer_id, status."""
-    # TODO (SQL)
+    cur = execute(
+        "INSERT INTO game (game_date, start_time, status, venue_id, organizer_id) "
+        "VALUES (?, ?, ?, ?, ?)",
+        game_form_values(),
+    )
     flash("Game created.", "success")
-    return redirect(url_for("games_list"))
+    return redirect(url_for("games_detail", game_id=cur.lastrowid))
 
 
 @app.route("/games/<int:game_id>")
 def games_detail(game_id):
-    """Needs: game (games_list shape), registrations -> list of {player_id,
-    player_name, position, team, status, signup_time}, and players (everyone
-    NOT yet registered, for the register dropdown)."""
-    # TODO (SQL)
-    game = mock.find(mock.GAMES, "game_id", game_id) or abort(404)
-    regs = mock.game_roster(game_id)
-    taken = {r["player_id"] for r in regs}
-    available = [p for p in mock.PLAYERS if p["player_id"] not in taken]
+    game = query(GAME_SELECT + " WHERE gm.game_id = ?", (game_id,), one=True)
+    if game is None:
+        abort(404)
+
+    roster = query("""
+        SELECT r.player_id, p.name AS player_name, p.position,
+               r.team, r.status, r.signup_time
+        FROM registration r
+        JOIN player p ON p.player_id = r.player_id
+        WHERE r.game_id = ?
+        ORDER BY r.signup_time
+    """, (game_id,))
+    # dicts, not sqlite3.Row: the template turns the roster into JSON for the field viz
+    registrations = [dict(r) for r in roster]
+
+    available = query("""
+        SELECT player_id, name, position FROM player
+        WHERE player_id NOT IN (SELECT player_id FROM registration WHERE game_id = ?)
+        ORDER BY name
+    """, (game_id,))
+
     return render_template("games/detail.html", game=game,
-                           registrations=regs, players=available)
+                           registrations=registrations, players=available)
 
 
 @app.route("/games/<int:game_id>/edit")
 def games_edit(game_id):
-    # TODO (SQL)
-    game = mock.find(mock.GAMES, "game_id", game_id) or abort(404)
-    return render_template("games/form.html", game=game,
-                           venues=mock.VENUES, players=mock.PLAYERS)
+    game = query("SELECT * FROM game WHERE game_id = ?", (game_id,), one=True)
+    if game is None:
+        abort(404)
+    venues, players = game_dropdowns()
+    return render_template("games/form.html", game=game, venues=venues, players=players)
 
 
 @app.route("/games/<int:game_id>/update", methods=["POST"])
 def games_update(game_id):
-    # TODO (SQL)
+    execute(
+        "UPDATE game SET game_date = ?, start_time = ?, status = ?, venue_id = ?, "
+        "organizer_id = ? WHERE game_id = ?",
+        game_form_values() + (game_id,),
+    )
     flash("Game updated.", "success")
     return redirect(url_for("games_detail", game_id=game_id))
 
 
 @app.route("/games/<int:game_id>/delete", methods=["POST"])
 def games_delete(game_id):
-    # TODO (SQL): also handle this game's registrations
+    db = get_db()
+    db.execute("DELETE FROM registration WHERE game_id = ?", (game_id,))
+    db.execute("DELETE FROM game WHERE game_id = ?", (game_id,))
+    db.commit()
     flash("Game deleted.", "success")
     return redirect(url_for("games_list"))
-
-
-# ---------------------------------------------------------------- registrations
-@app.route("/games/<int:game_id>/register", methods=["POST"])
-def registration_create(game_id):
-    """Form fields: player_id, team, status. signup_time = now."""
-    # TODO (SQL)
-    flash("Player registered.", "success")
-    return redirect(url_for("games_detail", game_id=game_id))
-
-
-@app.route("/games/<int:game_id>/registrations/<int:player_id>/update", methods=["POST"])
-def registration_update(game_id, player_id):
-    """Form fields: team, status."""
-    # TODO (SQL)
-    flash("Registration updated.", "success")
-    return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
-
-
-@app.route("/games/<int:game_id>/registrations/<int:player_id>/delete", methods=["POST"])
-def registration_delete(game_id, player_id):
-    # TODO (SQL)
-    flash("Player unregistered.", "success")
-    return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
 
 
 # ---------------------------------------------------------------- player search
