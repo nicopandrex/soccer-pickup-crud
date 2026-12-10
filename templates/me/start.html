@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Your player profile</h1>
+    <p>Set up your profile once, then join any game in one click.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <form class="card" method="post" action="{{ url_for('me_create') }}">
+    <h2>I'm new here</h2>
+    <p class="muted small">Enter your info to create your player profile.</p>
+    {% set player = none %}
+    {% include "players/_fields.html" %}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Create my profile</button>
+    </div>
+  </form>
+
+  <form class="card" method="post" action="{{ url_for('me_select') }}" style="align-self:start">
+    <h2>I already have a profile</h2>
+    <p class="muted small">Pick yourself from the player list.</p>
+    <div class="field">
+      <label for="me-player">I am…</label>
+      <select id="me-player" name="player_id" required>
+        <option value="">— Choose your name —</option>
+        {% for p in players %}<option value="{{ p.player_id }}">{{ p.name }} ({{ p.email }})</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Continue</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

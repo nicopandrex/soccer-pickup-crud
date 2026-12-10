@@ -8,7 +8,8 @@ replace the mock data / no-op with your own query against soccer.db.
 Mock data lives in mock_data.py so the UI renders before the backend exists.
 Delete that import once your queries are wired up.
 """
-from flask import Flask, render_template, request, redirect, url_for, flash, abort
+from flask import (Flask, render_template, request, redirect, url_for, flash,
+                   abort, session, g)
 
 import mock_data as mock  # TODO: remove once real queries are in place
 
@@ -29,7 +30,70 @@ def inject_choices():
     return dict(
         POSITIONS=POSITIONS, GENDERS=GENDERS, SURFACES=SURFACES,
         GAME_STATUSES=GAME_STATUSES, TEAMS=TEAMS, REG_STATUSES=REG_STATUSES,
+        me=g.get("me"),
     )
+
+
+# ---------------------------------------------------------------- "me" (current user)
+# The site remembers which player you are via session["me"] (a player_id).
+# No passwords - it's just "who am I" for a pickup-game site.
+@app.before_request
+def load_me():
+    """Needs: the player row for session['me'] (or None)."""
+    g.me = None
+    if "me" in session:
+        # TODO (SQL): look up the player by id
+        g.me = mock.find(mock.PLAYERS, "player_id", session["me"])
+        if g.me is None:          # player was deleted
+            session.pop("me")
+
+
+@app.route("/me")
+def me():
+    """No profile yet -> create/choose screen. Otherwise -> my profile.
+    Needs: players (for the "I already have a profile" dropdown) when signed out;
+    my_games (my registrations, same shape as players_detail history) when signed in."""
+    if g.me is None:
+        # TODO (SQL): all players, for the dropdown
+        return render_template("me/start.html", players=mock.PLAYERS)
+    # TODO (SQL): my registrations joined to game + venue
+    my_games = mock.player_history(g.me["player_id"])
+    return render_template("me/profile.html", my_games=my_games)
+
+
+@app.route("/me/create", methods=["POST"])
+def me_create():
+    """Form fields: name, email, gender, position."""
+    # TODO (SQL): INSERT the player, then use the new id below
+    new_id = mock.PLAYERS[0]["player_id"]  # placeholder for the inserted player's id
+    session["me"] = new_id
+    flash(f"Welcome, {request.form.get('name')}! Your profile is ready.", "success")
+    return redirect(url_for("me"))
+
+
+@app.route("/me/select", methods=["POST"])
+def me_select():
+    """Form field: player_id. No SQL needed beyond what load_me does."""
+    session["me"] = int(request.form["player_id"])
+    flash("Signed in.", "success")
+    return redirect(request.form.get("next") or url_for("me"))
+
+
+@app.route("/me/update", methods=["POST"])
+def me_update():
+    """Form fields: name, email, gender, position. Same UPDATE as players_update."""
+    if g.me is None:
+        return redirect(url_for("me"))
+    # TODO (SQL): UPDATE player WHERE player_id = g.me["player_id"]
+    flash("Your profile was updated.", "success")
+    return redirect(url_for("me"))
+
+
+@app.route("/me/signout", methods=["POST"])
+def me_signout():
+    session.pop("me", None)
+    flash("Signed out.", "success")
+    return redirect(url_for("index"))
 
 
 # ---------------------------------------------------------------- dashboard

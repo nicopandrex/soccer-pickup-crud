@@ -86,8 +86,38 @@
 
   {# ---- Register sidebar ---- #}
   <div>
+    {# One-click join for the signed-in player #}
+    {% set my_reg = (registrations | selectattr('player_id', 'equalto', me.player_id) | first) if me else none %}
+    <div class="card join-card">
+      {% if not me %}
+        <h2>Want to play?</h2>
+        <p class="muted small">Set up your player profile to join games in one click.</p>
+        <a class="btn btn-primary" style="width:100%;justify-content:center"
+           href="{{ url_for('me', next=request.path) }}">Set up my profile</a>
+      {% elif my_reg %}
+        <h2>You're in!</h2>
+        <p>You're on {{ ui.team(my_reg.team) }} · {{ ui.badge(my_reg.status) }}</p>
+        {% if game.status == 'scheduled' %}
+        {{ ui.delete_button(url_for('registration_delete', game_id=game.game_id, player_id=me.player_id),
+             label='Leave this game', confirm='Leave this game?') }}
+        {% endif %}
+      {% elif game.status == 'scheduled' %}
+        <h2>Join this game</h2>
+        <p class="muted small">Playing as <strong>{{ me.name }}</strong>. Pick a side:</p>
+        <form method="post" action="{{ url_for('registration_create', game_id=game.game_id) }}" class="join-buttons">
+          <input type="hidden" name="player_id" value="{{ me.player_id }}">
+          <input type="hidden" name="status" value="registered">
+          <button class="btn btn-join-red" name="team" value="Red" type="submit">Join Red ({{ game.red_count }})</button>
+          <button class="btn btn-join-blue" name="team" value="Blue" type="submit">Join Blue ({{ game.blue_count }})</button>
+        </form>
+      {% else %}
+        <h2>Join this game</h2>
+        <p class="muted small">This game is {{ game.status }}.</p>
+      {% endif %}
+    </div>
+
     <div class="card">
-      <h2>Register a player</h2>
+      <h2>Register someone else</h2>
       {% if game.status != 'scheduled' %}
         <p class="muted small">Registration is closed — this game is {{ game.status }}.</p>
       {% elif players %}

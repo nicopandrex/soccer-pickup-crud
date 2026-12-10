@@ -20,6 +20,10 @@
         <a href="{{ url_for('search') }}"       class="{{ 'active' if ep == 'search' }}">Player Search</a>
       </nav>
       <a class="btn btn-primary btn-sm" href="{{ url_for('games_new') }}">+ Host a game</a>
+      <a class="me-link {{ 'active' if ep.startswith('me') }}" href="{{ url_for('me') }}">
+        <span class="avatar">{{ me.name[0] if me else '?' }}</span>
+        {{ me.name.split(' ')[0] if me else 'My profile' }}
+      </a>
     </div>
   </header>
 

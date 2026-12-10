@@ -10,24 +10,7 @@
 
 <form class="card form-card" method="post"
       action="{{ url_for('players_update', player_id=player.player_id) if editing else url_for('players_create') }}">
-  <div class="field">
-    <label for="name">Full name <span class="req">*</span></label>
-    <input type="text" id="name" name="name" required value="{{ player.name if editing else '' }}">
-  </div>
-  <div class="field">
-    <label for="email">Email <span class="req">*</span></label>
-    <input type="email" id="email" name="email" required value="{{ player.email if editing else '' }}">
-  </div>
-  <div class="field-row">
-    <div class="field">
-      <label for="gender">Gender</label>
-      {{ ui.select('gender', GENDERS, player.gender if editing, placeholder='— Prefer not to say —') }}
-    </div>
-    <div class="field">
-      <label for="position">Preferred position</label>
-      {{ ui.select('position', POSITIONS, player.position if editing, placeholder='— Any —') }}
-    </div>
-  </div>
+  {% include "players/_fields.html" %}
   <div class="form-actions">
     <button class="btn btn-primary" type="submit">{{ 'Save changes' if editing else 'Create player' }}</button>
     <a class="btn btn-ghost" href="{{ url_for('players_detail', player_id=player.player_id) if editing else url_for('players_list') }}">Cancel</a>

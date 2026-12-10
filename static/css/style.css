@@ -42,6 +42,17 @@ h2 { font-size: 1.2rem; }
 .mainnav a.active { background: rgba(255,255,255,.18); color: #fff; }
 .topbar .btn-primary { background: #fff; color: var(--pitch-dark); }
 
+.me-link { display: inline-flex; align-items: center; gap: .45rem; color: #fff; font-weight: 500; padding: .3rem .6rem .3rem .3rem; border-radius: 999px; white-space: nowrap; }
+.me-link:hover, .me-link.active { background: rgba(255,255,255,.15); text-decoration: none; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--pitch-dark); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; }
+
+/* one-click join on game page */
+.join-card { border-color: var(--pitch); }
+.join-buttons { display: flex; gap: .5rem; }
+.join-buttons .btn { flex: 1; justify-content: center; color: #fff; border: 0; }
+.btn-join-red { background: var(--red); }
+.btn-join-blue { background: var(--blue); }
+
 main.container { padding-top: 1.75rem; padding-bottom: 3rem; min-height: 70vh; }
 .footer { color: var(--muted); font-size: .8rem; padding-bottom: 2rem; }
 

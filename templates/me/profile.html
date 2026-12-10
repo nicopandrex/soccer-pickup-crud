@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Hi, {{ me.name.split(' ')[0] }} 👋</h1>
+    <p>Your player info and the games you've signed up for.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('players_detail', player_id=me.player_id) }}">View public profile</a>
+    <form method="post" action="{{ url_for('me_signout') }}" class="inline-form">
+      <button class="btn btn-ghost" type="submit">Sign out</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid-side">
+  <div class="card">
+    <div class="card-head">
+      <h2>My games</h2>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('games_list', status='scheduled') }}">Find a game</a>
+    </div>
+    {% if my_games %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Venue</th><th>Team</th><th>Registration</th><th>Game</th><th></th></tr></thead>
+        <tbody>
+          {% for h in my_games %}
+          <tr>
+            <td><a href="{{ url_for('games_detail', game_id=h.game_id) }}">{{ h.game_date }}</a> <span class="muted small">{{ h.start_time[:5] }}</span></td>
+            <td>{{ h.venue_name }}</td>
+            <td>{{ ui.team(h.team) }}</td>
+            <td>{{ ui.badge(h.status) }}</td>
+            <td>{{ ui.badge(h.game_status) }}</td>
+            <td class="actions-cell">
+              {% if h.game_status == 'scheduled' %}
+              {{ ui.delete_button(url_for('registration_delete', game_id=h.game_id, player_id=me.player_id),
+                   label='Leave', small=true, confirm='Leave this game?', next=request.path) }}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ ui.empty("You haven't joined any games yet.", url_for('games_list', status='scheduled'), "Find a game") }}
+    {% endif %}
+  </div>
+
+  <form class="card" method="post" action="{{ url_for('me_update') }}">
+    <h2>My info</h2>
+    {% set player = me %}
+    {% include "players/_fields.html" %}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
