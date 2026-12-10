@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% set editing = venue is not none %}
+{% block title %}{{ 'Edit ' ~ venue.name if editing else 'New venue' }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('venues_list') }}">Venues</a> /
+  {% if editing %}<a href="{{ url_for('venues_detail', venue_id=venue.venue_id) }}">{{ venue.name }}</a> / Edit{% else %}New{% endif %}
+</div>
+<div class="page-head"><h1>{{ 'Edit venue' if editing else 'Add a venue' }}</h1></div>
+
+<form class="card form-card" method="post"
+      action="{{ url_for('venues_update', venue_id=venue.venue_id) if editing else url_for('venues_create') }}">
+  <div class="field">
+    <label for="name">Venue name <span class="req">*</span></label>
+    <input type="text" id="name" name="name" required value="{{ venue.name if editing else '' }}">
+  </div>
+  <div class="field">
+    <label for="surface">Surface</label>
+    {{ ui.select('surface', SURFACES, venue.surface if editing, placeholder='— Unknown —') }}
+  </div>
+  <div class="field">
+    <label for="street">Street address <span class="req">*</span></label>
+    <input type="text" id="street" name="street" required value="{{ venue.street if editing else '' }}">
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="city">City <span class="req">*</span></label>
+      <input type="text" id="city" name="city" required value="{{ venue.city if editing else '' }}">
+    </div>
+    <div class="field">
+      <label for="state">State <span class="req">*</span></label>
+      <input type="text" id="state" name="state" required maxlength="2" placeholder="NY"
+             value="{{ venue.state if editing else '' }}" style="text-transform:uppercase">
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">{{ 'Save changes' if editing else 'Create venue' }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('venues_detail', venue_id=venue.venue_id) if editing else url_for('venues_list') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

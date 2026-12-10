@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Game #{{ game.game_id }}{% endblock %}
+
+{# One row of the roster: name + inline team/status editor + unregister #}
+{% macro roster_row(r) %}
+<tr>
+  <td>
+    <a href="{{ url_for('players_detail', player_id=r.player_id) }}"><strong>{{ r.player_name }}</strong></a>
+    <div class="muted small">{{ r.position or 'Any position' }}</div>
+  </td>
+  <td>
+    <form class="row-form" method="post"
+          action="{{ url_for('registration_update', game_id=game.game_id, player_id=r.player_id) }}">
+      <select name="team" aria-label="Team">
+        {% for t in TEAMS %}<option {{ 'selected' if t == r.team }}>{{ t }}</option>{% endfor %}
+      </select>
+      <select name="status" aria-label="Status">
+        {% for s in REG_STATUSES %}<option {{ 'selected' if s == r.status }}>{{ s }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm" type="submit">Save</button>
+    </form>
+  </td>
+  <td class="actions-cell">
+    {{ ui.delete_button(url_for('registration_delete', game_id=game.game_id, player_id=r.player_id),
+         label='×', small=true, confirm='Unregister ' ~ r.player_name ~ ' from this game?') }}
+  </td>
+</tr>
+{% endmacro %}
+
+{% macro roster_col(team_name, rows) %}
+<div class="roster-col roster-{{ team_name|lower }}">
+  <h3><span>{{ team_name }} team</span><span>{{ rows|selectattr('status', 'equalto', 'registered')|list|length }} registered</span></h3>
+  {% if rows %}
+  <table><tbody>{% for r in rows %}{{ roster_row(r) }}{% endfor %}</tbody></table>
+  {% else %}
+    <p class="muted small">No one on {{ team_name }} yet.</p>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('games_list') }}">Games</a> / Game #{{ game.game_id }}</div>
+<div class="page-head">
+  <div>
+    <h1>{{ game.venue_name }} {{ ui.badge(game.status) }}</h1>
+    <p>{{ game.game_date }} at {{ game.start_time[:5] }} · hosted by
+      <a href="{{ url_for('players_detail', player_id=game.organizer_id) }}">{{ game.organizer_name }}</a></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('games_edit', game_id=game.game_id) }}">Edit game</a>
+    {{ ui.delete_button(url_for('games_delete', game_id=game.game_id), label='Delete game',
+         confirm='Delete this game and all of its registrations?') }}
+  </div>
+</div>
+
+<div class="grid-side">
+  <div>
+    {# ---- Field visualization (future) ---- #}
+    <div class="card">
+      <div class="card-head"><h2>Line-up</h2>
+        <span><span class="team-chip team-red">Red {{ game.red_count }}</span>
+              <span class="team-chip team-blue">Blue {{ game.blue_count }}</span></span>
+      </div>
+      {# Future: red/blue jersey field visualization renders into this element.
+         Roster data is embedded below as JSON so the viz script can use it. #}
+      <div id="field-viz" class="viz-placeholder" data-game-id="{{ game.game_id }}">
+        <span>Field visualization coming soon</span>
+      </div>
+      <script type="application/json" id="roster-data">{{ registrations|tojson }}</script>
+    </div>
+
+    {# ---- Roster ---- #}
+    <div class="card">
+      <div class="card-head"><h2>Registered players</h2><span class="muted small">{{ registrations|length }} sign-ups</span></div>
+      {% if registrations %}
+        <div class="roster">
+          {{ roster_col('Red', registrations|selectattr('team', 'equalto', 'Red')|list) }}
+          {{ roster_col('Blue', registrations|selectattr('team', 'equalto', 'Blue')|list) }}
+        </div>
+      {% else %}
+        {{ ui.empty("No one has registered yet. Be the first!") }}
+      {% endif %}
+    </div>
+  </div>
+
+  {# ---- Register sidebar ---- #}
+  <div>
+    <div class="card">
+      <h2>Register a player</h2>
+      {% if game.status != 'scheduled' %}
+        <p class="muted small">Registration is closed — this game is {{ game.status }}.</p>
+      {% elif players %}
+      <form method="post" action="{{ url_for('registration_create', game_id=game.game_id) }}">
+        <div class="field">
+          <label for="player_id">Player</label>
+          <select id="player_id" name="player_id" required>
+            <option value="">— Choose a player —</option>
+            {% for p in players %}<option value="{{ p.player_id }}">{{ p.name }}{% if p.position %} · {{ p.position }}{% endif %}</option>{% endfor %}
+          </select>
+          <div class="hint">Not listed? <a href="{{ url_for('players_new') }}">Add a player</a>.</div>
+        </div>
+        <div class="field">
+          <label>Team</label>
+          <div class="team-toggle">
+            <input type="radio" name="team" id="team-red" value="Red" required
+                   {{ 'checked' if game.red_count <= game.blue_count }}><label for="team-red">Red</label>
+            <input type="radio" name="team" id="team-blue" value="Blue"
+                   {{ 'checked' if game.red_count > game.blue_count }}><label for="team-blue">Blue</label>
+          </div>
+          <div class="hint">Defaults to the side with fewer players.</div>
+        </div>
+        <div class="field">
+          <label for="reg-status">Status</label>
+          {{ ui.select('status', REG_STATUSES, 'registered') }}
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Register</button>
+      </form>
+      {% else %}
+        <p class="muted small">Every player is already signed up.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Game details</h2>
+      <dl class="dl">
+        <dt>Game ID</dt><dd>#{{ game.game_id }}</dd>
+        <dt>Date</dt><dd>{{ game.game_date }}</dd>
+        <dt>Kick-off</dt><dd>{{ game.start_time[:5] }}</dd>
+        <dt>Venue</dt><dd><a href="{{ url_for('venues_detail', venue_id=game.venue_id) }}">{{ game.venue_name }}</a></dd>
+        <dt>Organizer</dt><dd>{{ game.organizer_name }}</dd>
+        <dt>Status</dt><dd>{{ ui.badge(game.status) }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

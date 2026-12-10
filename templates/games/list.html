@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Games{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Games</h1>
+    <p>Pick a game to see who's playing and register.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('games_new') }}">+ Host a game</a>
+</div>
+
+<nav class="pills">
+  <a class="pill {{ 'active' if not status }}" href="{{ url_for('games_list') }}">All</a>
+  {% for s in GAME_STATUSES %}
+    <a class="pill {{ 'active' if status == s }}" href="{{ url_for('games_list', status=s) }}">{{ s|capitalize }}</a>
+  {% endfor %}
+</nav>
+
+{% if games %}
+  <div class="game-list">
+    {% for g in games %}{{ ui.game_card(g) }}{% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    {{ ui.empty("No " ~ (status ~ " " if status else "") ~ "games found.", url_for('games_new'), "+ Host a game") }}
+  </div>
+{% endif %}
+{% endblock %}

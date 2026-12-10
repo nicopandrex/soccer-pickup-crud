@@ -1,0 +1,287 @@
+"""
+Pickup Soccer - Flask front end.
+
+Every route below is a STUB. The templates are finished; each route only
+needs the data described in its docstring. Wherever you see `# TODO (SQL)`
+replace the mock data / no-op with your own query against soccer.db.
+
+Mock data lives in mock_data.py so the UI renders before the backend exists.
+Delete that import once your queries are wired up.
+"""
+from flask import Flask, render_template, request, redirect, url_for, flash, abort
+
+import mock_data as mock  # TODO: remove once real queries are in place
+
+app = Flask(__name__)
+app.secret_key = "dev"  # needed for flash() messages
+
+# Allowed values used to build dropdowns in the forms.
+POSITIONS = ["Goalkeeper", "Defender", "Midfielder", "Forward"]
+GENDERS = ["Male", "Female", "Non-binary"]
+SURFACES = ["Grass", "Turf", "Indoor", "Futsal"]
+GAME_STATUSES = ["scheduled", "completed", "cancelled"]
+TEAMS = ["Red", "Blue"]
+REG_STATUSES = ["registered", "waitlisted", "cancelled"]
+
+
+@app.context_processor
+def inject_choices():
+    return dict(
+        POSITIONS=POSITIONS, GENDERS=GENDERS, SURFACES=SURFACES,
+        GAME_STATUSES=GAME_STATUSES, TEAMS=TEAMS, REG_STATUSES=REG_STATUSES,
+    )
+
+
+# ---------------------------------------------------------------- dashboard
+@app.route("/")
+def index():
+    """Needs: upcoming_games (scheduled games, soonest first, same shape as
+    games_list), and stats dict {players, venues, upcoming, registrations}."""
+    # TODO (SQL)
+    upcoming = [g for g in mock.GAMES if g["status"] == "scheduled"]
+    stats = dict(players=len(mock.PLAYERS), venues=len(mock.VENUES),
+                 upcoming=len(upcoming), registrations=len(mock.REGISTRATIONS))
+    return render_template("index.html", upcoming_games=upcoming, stats=stats)
+
+
+# ---------------------------------------------------------------- players
+@app.route("/players")
+def players_list():
+    """Needs: players -> list of {player_id, name, email, gender, position, games_played}.
+    Optional ?q= quick filter by name."""
+    q = request.args.get("q", "")
+    # TODO (SQL)
+    return render_template("players/list.html", players=mock.PLAYERS, q=q)
+
+
+@app.route("/players/new")
+def players_new():
+    return render_template("players/form.html", player=None)
+
+
+@app.route("/players", methods=["POST"])
+def players_create():
+    """Form fields: name, email, gender, position."""
+    # TODO (SQL): INSERT using request.form
+    flash(f"Player '{request.form.get('name')}' created.", "success")
+    return redirect(url_for("players_list"))
+
+
+@app.route("/players/<int:player_id>")
+def players_detail(player_id):
+    """Needs: player, history -> list of {game_id, game_date, start_time,
+    venue_name, game_status, team, status, signup_time}."""
+    # TODO (SQL)
+    player = mock.find(mock.PLAYERS, "player_id", player_id) or abort(404)
+    history = mock.player_history(player_id)
+    return render_template("players/detail.html", player=player, history=history)
+
+
+@app.route("/players/<int:player_id>/edit")
+def players_edit(player_id):
+    # TODO (SQL)
+    player = mock.find(mock.PLAYERS, "player_id", player_id) or abort(404)
+    return render_template("players/form.html", player=player)
+
+
+@app.route("/players/<int:player_id>/update", methods=["POST"])
+def players_update(player_id):
+    # TODO (SQL): UPDATE using request.form
+    flash("Player updated.", "success")
+    return redirect(url_for("players_detail", player_id=player_id))
+
+
+@app.route("/players/<int:player_id>/delete", methods=["POST"])
+def players_delete(player_id):
+    # TODO (SQL): DELETE (decide what happens to their registrations / organized games)
+    flash("Player deleted.", "success")
+    return redirect(url_for("players_list"))
+
+
+# ---------------------------------------------------------------- venues
+@app.route("/venues")
+def venues_list():
+    """Needs: venues -> list of {venue_id, name, surface, street, city, state, game_count}."""
+    # TODO (SQL)
+    return render_template("venues/list.html", venues=mock.VENUES)
+
+
+@app.route("/venues/new")
+def venues_new():
+    return render_template("venues/form.html", venue=None)
+
+
+@app.route("/venues", methods=["POST"])
+def venues_create():
+    """Form fields: name, surface, street, city, state."""
+    # TODO (SQL)
+    flash(f"Venue '{request.form.get('name')}' created.", "success")
+    return redirect(url_for("venues_list"))
+
+
+@app.route("/venues/<int:venue_id>")
+def venues_detail(venue_id):
+    """Needs: venue, games (games at this venue, same shape as games_list)."""
+    # TODO (SQL)
+    venue = mock.find(mock.VENUES, "venue_id", venue_id) or abort(404)
+    games = [g for g in mock.GAMES if g["venue_id"] == venue_id]
+    return render_template("venues/detail.html", venue=venue, games=games)
+
+
+@app.route("/venues/<int:venue_id>/edit")
+def venues_edit(venue_id):
+    # TODO (SQL)
+    venue = mock.find(mock.VENUES, "venue_id", venue_id) or abort(404)
+    return render_template("venues/form.html", venue=venue)
+
+
+@app.route("/venues/<int:venue_id>/update", methods=["POST"])
+def venues_update(venue_id):
+    # TODO (SQL)
+    flash("Venue updated.", "success")
+    return redirect(url_for("venues_detail", venue_id=venue_id))
+
+
+@app.route("/venues/<int:venue_id>/delete", methods=["POST"])
+def venues_delete(venue_id):
+    # TODO (SQL)
+    flash("Venue deleted.", "success")
+    return redirect(url_for("venues_list"))
+
+
+# ---------------------------------------------------------------- games
+@app.route("/games")
+def games_list():
+    """Needs: games -> list of {game_id, game_date, start_time, status, venue_id,
+    venue_name, organizer_id, organizer_name, red_count, blue_count}.
+    Optional ?status= filter."""
+    status = request.args.get("status", "")
+    # TODO (SQL)
+    games = [g for g in mock.GAMES if not status or g["status"] == status]
+    return render_template("games/list.html", games=games, status=status)
+
+
+@app.route("/games/new")
+def games_new():
+    """Needs: venues and players for the dropdowns."""
+    # TODO (SQL)
+    return render_template("games/form.html", game=None,
+                           venues=mock.VENUES, players=mock.PLAYERS)
+
+
+@app.route("/games", methods=["POST"])
+def games_create():
+    """Form fields: game_date, start_time, venue_id, organizer_id, status."""
+    # TODO (SQL)
+    flash("Game created.", "success")
+    return redirect(url_for("games_list"))
+
+
+@app.route("/games/<int:game_id>")
+def games_detail(game_id):
+    """Needs: game (games_list shape), registrations -> list of {player_id,
+    player_name, position, team, status, signup_time}, and players (everyone
+    NOT yet registered, for the register dropdown)."""
+    # TODO (SQL)
+    game = mock.find(mock.GAMES, "game_id", game_id) or abort(404)
+    regs = mock.game_roster(game_id)
+    taken = {r["player_id"] for r in regs}
+    available = [p for p in mock.PLAYERS if p["player_id"] not in taken]
+    return render_template("games/detail.html", game=game,
+                           registrations=regs, players=available)
+
+
+@app.route("/games/<int:game_id>/edit")
+def games_edit(game_id):
+    # TODO (SQL)
+    game = mock.find(mock.GAMES, "game_id", game_id) or abort(404)
+    return render_template("games/form.html", game=game,
+                           venues=mock.VENUES, players=mock.PLAYERS)
+
+
+@app.route("/games/<int:game_id>/update", methods=["POST"])
+def games_update(game_id):
+    # TODO (SQL)
+    flash("Game updated.", "success")
+    return redirect(url_for("games_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/delete", methods=["POST"])
+def games_delete(game_id):
+    # TODO (SQL): also handle this game's registrations
+    flash("Game deleted.", "success")
+    return redirect(url_for("games_list"))
+
+
+# ---------------------------------------------------------------- registrations
+@app.route("/games/<int:game_id>/register", methods=["POST"])
+def registration_create(game_id):
+    """Form fields: player_id, team, status. signup_time = now."""
+    # TODO (SQL)
+    flash("Player registered.", "success")
+    return redirect(url_for("games_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/registrations/<int:player_id>/update", methods=["POST"])
+def registration_update(game_id, player_id):
+    """Form fields: team, status."""
+    # TODO (SQL)
+    flash("Registration updated.", "success")
+    return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/registrations/<int:player_id>/delete", methods=["POST"])
+def registration_delete(game_id, player_id):
+    # TODO (SQL)
+    flash("Player unregistered.", "success")
+    return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
+
+
+# ---------------------------------------------------------------- player search
+SEARCH_FIELDS = {
+    # key: (label, input type, operators)
+    "name":         ("Name",                "text",   ["contains", "equals", "starts with"]),
+    "email":        ("Email",               "text",   ["contains", "equals", "ends with"]),
+    "gender":       ("Gender",              "gender", ["is", "is not"]),
+    "position":     ("Position",            "position", ["is", "is not", "is empty"]),
+    "games_played": ("Games played",        "number", ["=", ">", ">=", "<", "<="]),
+    "team":         ("Has played on team",  "team",   ["is"]),
+    "reg_status":   ("Registration status", "reg_status", ["is"]),
+    "venue":        ("Has played at venue", "venue",  ["is"]),
+    "game":         ("Registered for game", "game",   ["is", "is not"]),
+}
+SORT_FIELDS = {"name": "Name", "games_played": "Games played",
+               "position": "Position", "player_id": "Player ID"}
+
+
+@app.route("/search")
+def search():
+    """Query builder. Request args (all lists are parallel, one per condition row):
+        field[] , op[] , value[]   -> the user's conditions
+        match   -> 'all' (AND) | 'any' (OR)
+        sort, order ('asc'|'desc'), limit
+    Needs: results (players_list shape) and optionally sql_preview (the
+    generated query string, shown to the user - great for a DB class demo).
+    """
+    conditions = list(zip(request.args.getlist("field[]"),
+                          request.args.getlist("op[]"),
+                          request.args.getlist("value[]")))
+    searched = "match" in request.args
+    # TODO (SQL): build a parameterized query from `conditions`
+    results = mock.PLAYERS if searched else []
+    sql_preview = None
+    return render_template(
+        "search.html", fields=SEARCH_FIELDS, sort_fields=SORT_FIELDS,
+        conditions=conditions, searched=searched, results=results,
+        sql_preview=sql_preview, venues=mock.VENUES, games=mock.GAMES,
+        args=request.args,
+    )
+
+
+@app.errorhandler(404)
+def not_found(e):
+    return render_template("404.html"), 404
+
+
+if __name__ == "__main__":
+    app.run(debug=True)

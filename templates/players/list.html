@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Players{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Players</h1>
+    <p>Everyone who can sign up for games.</p>
+  </div>
+  <div class="actions">
+    <input type="search" placeholder="Filter this list…" data-filter-table="players-table">
+    <a class="btn" href="{{ url_for('search') }}">Advanced search</a>
+    <a class="btn btn-primary" href="{{ url_for('players_new') }}">+ Add player</a>
+  </div>
+</div>
+
+<div class="card">
+  {% if players %}
+  <div class="table-wrap">
+    <table id="players-table">
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Gender</th><th>Position</th><th>Games</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for p in players %}
+        <tr>
+          <td><a href="{{ url_for('players_detail', player_id=p.player_id) }}"><strong>{{ p.name }}</strong></a></td>
+          <td class="muted">{{ p.email }}</td>
+          <td>{{ p.gender or '—' }}</td>
+          <td>{{ p.position or '—' }}</td>
+          <td>{{ p.games_played if p.games_played is defined else '—' }}</td>
+          <td class="actions-cell">
+            <a class="btn btn-sm" href="{{ url_for('players_edit', player_id=p.player_id) }}">Edit</a>
+            {{ ui.delete_button(url_for('players_delete', player_id=p.player_id), small=true,
+                 confirm='Delete ' ~ p.name ~ '? Their registrations will also be removed.') }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty("No players yet.", url_for('players_new'), "+ Add the first player") }}
+  {% endif %}
+</div>
+{% endblock %}

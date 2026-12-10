@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Venues{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Venues</h1>
+    <p>Fields and courts where games are hosted.</p>
+  </div>
+  <div class="actions">
+    <input type="search" placeholder="Filter by name or city…" data-filter-table="venues-table">
+    <a class="btn btn-primary" href="{{ url_for('venues_new') }}">+ Add venue</a>
+  </div>
+</div>
+
+<div class="card">
+  {% if venues %}
+  <div class="table-wrap">
+    <table id="venues-table">
+      <thead><tr><th>Name</th><th>Surface</th><th>Address</th><th>Games</th><th></th></tr></thead>
+      <tbody>
+        {% for v in venues %}
+        <tr>
+          <td><a href="{{ url_for('venues_detail', venue_id=v.venue_id) }}"><strong>{{ v.name }}</strong></a></td>
+          <td>{{ v.surface or '—' }}</td>
+          <td class="muted">{{ v.street }}, {{ v.city }}, {{ v.state }}</td>
+          <td>{{ v.game_count if v.game_count is defined else '—' }}</td>
+          <td class="actions-cell">
+            <a class="btn btn-sm" href="{{ url_for('venues_edit', venue_id=v.venue_id) }}">Edit</a>
+            {{ ui.delete_button(url_for('venues_delete', venue_id=v.venue_id), small=true,
+                 confirm='Delete ' ~ v.name ~ '? Games hosted here will be affected.') }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty("No venues yet.", url_for('venues_new'), "+ Add a venue") }}
+  {% endif %}
+</div>
+{% endblock %}

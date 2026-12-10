@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Player Search{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Player search</h1>
+    <p>Build a custom query: add conditions, choose how they combine, then sort.</p>
+  </div>
+</div>
+
+<form class="card" method="get" action="{{ url_for('search') }}" id="query-form">
+  <div class="card-head">
+    <h2>Conditions</h2>
+    <div class="match-toggle" role="radiogroup" aria-label="Match">
+      {% set match = args.get('match', 'all') %}
+      <input type="radio" name="match" id="match-all" value="all" {{ 'checked' if match == 'all' }}><label for="match-all">Match ALL (AND)</label>
+      <input type="radio" name="match" id="match-any" value="any" {{ 'checked' if match == 'any' }}><label for="match-any">Match ANY (OR)</label>
+    </div>
+  </div>
+
+  <div id="conditions"></div>
+  <p id="no-conditions" class="muted small" hidden>No conditions — search will return every player.</p>
+  <button type="button" class="btn btn-sm" id="add-condition">+ Add condition</button>
+
+  <hr style="border:0;border-top:1px solid var(--line);margin:1.25rem 0">
+
+  <div class="field-row" style="grid-template-columns: 1fr 1fr 1fr">
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select name="sort" id="sort">
+        {% for key, label in sort_fields.items() %}
+          <option value="{{ key }}" {{ 'selected' if args.get('sort', 'name') == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="order">Order</label>
+      <select name="order" id="order">
+        <option value="asc"  {{ 'selected' if args.get('order') != 'desc' }}>Ascending</option>
+        <option value="desc" {{ 'selected' if args.get('order') == 'desc' }}>Descending</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="limit">Max results</label>
+      <input type="number" name="limit" id="limit" min="1" value="{{ args.get('limit', 50) }}">
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Run search</button>
+    <a class="btn btn-ghost" href="{{ url_for('search') }}">Reset</a>
+  </div>
+</form>
+
+{% if sql_preview %}
+<div class="card">
+  <div class="card-head"><h2>Generated query</h2></div>
+  <pre class="sql-preview">{{ sql_preview }}</pre>
+</div>
+{% endif %}
+
+{% if searched %}
+<div class="card">
+  <div class="card-head"><h2>Results</h2><span class="muted small">{{ results|length }} player{{ '' if results|length == 1 else 's' }}</span></div>
+  {% if results %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Email</th><th>Gender</th><th>Position</th><th>Games</th><th></th></tr></thead>
+      <tbody>
+        {% for p in results %}
+        <tr>
+          <td><a href="{{ url_for('players_detail', player_id=p.player_id) }}"><strong>{{ p.name }}</strong></a></td>
+          <td class="muted">{{ p.email }}</td>
+          <td>{{ p.gender or '—' }}</td>
+          <td>{{ p.position or '—' }}</td>
+          <td>{{ p.games_played if p.games_played is defined else '—' }}</td>
+          <td class="actions-cell"><a class="btn btn-sm" href="{{ url_for('players_detail', player_id=p.player_id) }}">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty("No players match those conditions.") }}
+  {% endif %}
+</div>
+{% endif %}
+
+{# Config for the query-builder script: fields, operators, and dropdown options #}
+<script type="application/json" id="search-config">{{ {
+  "fields": fields,
+  "options": {
+    "gender": GENDERS,
+    "position": POSITIONS,
+    "team": TEAMS,
+    "reg_status": REG_STATUSES,
+    "venue": venues | map(attribute='name') | list,
+    "venue_ids": venues | map(attribute='venue_id') | list,
+    "game": games | map(attribute='game_id') | list,
+    "game_labels": games | map(attribute='game_date') | list
+  },
+  "conditions": conditions
+} | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+{% endblock %}

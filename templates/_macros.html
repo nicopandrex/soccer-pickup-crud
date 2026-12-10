@@ -1,0 +1,51 @@
+{# Reusable UI pieces. Import with: {% import "_macros.html" as ui %} #}
+
+{% macro badge(value) -%}
+  <span class="badge badge-{{ (value or 'none') | lower }}">{{ value or '—' }}</span>
+{%- endmacro %}
+
+{% macro team(value) -%}
+  <span class="team-chip team-{{ (value or '') | lower }}">{{ value or '—' }}</span>
+{%- endmacro %}
+
+{% macro delete_button(action, label='Delete', confirm='Are you sure? This cannot be undone.', small=false, next=None) -%}
+  <form method="post" action="{{ action }}" class="inline-form" data-confirm="{{ confirm }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button type="submit" class="btn btn-danger {{ 'btn-sm' if small }}">{{ label }}</button>
+  </form>
+{%- endmacro %}
+
+{% macro empty(message, action_url=None, action_label=None) -%}
+  <div class="empty">
+    <p>{{ message }}</p>
+    {% if action_url %}<a class="btn btn-primary" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro select(name, options, selected=None, placeholder=None, required=false) -%}
+  <select name="{{ name }}" id="{{ name }}" {{ 'required' if required }}>
+    {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
+    {% for opt in options %}
+      <option value="{{ opt }}" {{ 'selected' if opt == selected }}>{{ opt }}</option>
+    {% endfor %}
+  </select>
+{%- endmacro %}
+
+{# Game card used on dashboard, games list and venue detail #}
+{% macro game_card(g) -%}
+  <a class="game-card status-{{ g.status }}" href="{{ url_for('games_detail', game_id=g.game_id) }}">
+    <div class="game-card-date">
+      <span class="gc-day">{{ g.game_date[8:10] }}</span>
+      <span class="gc-month">{{ g.game_date[5:7] }}/{{ g.game_date[2:4] }}</span>
+    </div>
+    <div class="game-card-body">
+      <div class="gc-title">{{ g.venue_name }}</div>
+      <div class="gc-meta">{{ g.start_time[:5] }} · hosted by {{ g.organizer_name }}</div>
+      <div class="gc-teams">
+        <span class="team-chip team-red">Red {{ g.red_count }}</span>
+        <span class="team-chip team-blue">Blue {{ g.blue_count }}</span>
+        {{ badge(g.status) }}
+      </div>
+    </div>
+  </a>
+{%- endmacro %}

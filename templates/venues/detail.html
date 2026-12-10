@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ venue.name }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('venues_list') }}">Venues</a> / {{ venue.name }}</div>
+<div class="page-head">
+  <div>
+    <h1>{{ venue.name }}</h1>
+    <p>{{ venue.street }}, {{ venue.city }}, {{ venue.state }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('venues_edit', venue_id=venue.venue_id) }}">Edit</a>
+    {{ ui.delete_button(url_for('venues_delete', venue_id=venue.venue_id),
+         confirm='Delete ' ~ venue.name ~ '? Games hosted here will be affected.') }}
+  </div>
+</div>
+
+<div class="grid-side">
+  <div class="card">
+    <div class="card-head">
+      <h2>Games at this venue</h2>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('games_new', venue_id=venue.venue_id) }}">+ Host a game here</a>
+    </div>
+    {% if games %}
+      <div class="game-list">{% for g in games %}{{ ui.game_card(g) }}{% endfor %}</div>
+    {% else %}
+      {{ ui.empty("No games have been hosted here yet.") }}
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Details</h2>
+    <dl class="dl">
+      <dt>Venue ID</dt><dd>#{{ venue.venue_id }}</dd>
+      <dt>Surface</dt><dd>{{ venue.surface or '—' }}</dd>
+      <dt>Street</dt><dd>{{ venue.street }}</dd>
+      <dt>City</dt><dd>{{ venue.city }}</dd>
+      <dt>State</dt><dd>{{ venue.state }}</dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}

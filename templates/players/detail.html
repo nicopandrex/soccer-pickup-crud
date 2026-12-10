@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ player.name }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('players_list') }}">Players</a> / {{ player.name }}</div>
+<div class="page-head">
+  <div>
+    <h1>{{ player.name }}</h1>
+    <p>{{ player.position or 'Any position' }} · {{ player.email }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('players_edit', player_id=player.player_id) }}">Edit</a>
+    {{ ui.delete_button(url_for('players_delete', player_id=player.player_id),
+         confirm='Delete ' ~ player.name ~ '? Their registrations will also be removed.') }}
+  </div>
+</div>
+
+<div class="grid-side">
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Match history</h2><span class="muted small">{{ history|length }} games</span></div>
+      {% if history %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Venue</th><th>Team</th><th>Registration</th><th>Game</th><th></th></tr></thead>
+          <tbody>
+            {% for h in history %}
+            <tr>
+              <td><a href="{{ url_for('games_detail', game_id=h.game_id) }}">{{ h.game_date }}</a> <span class="muted small">{{ h.start_time[:5] }}</span></td>
+              <td>{{ h.venue_name }}</td>
+              <td>{{ ui.team(h.team) }}</td>
+              <td>{{ ui.badge(h.status) }}</td>
+              <td>{{ ui.badge(h.game_status) }}</td>
+              <td class="actions-cell">
+                {% if h.game_status == 'scheduled' %}
+                {{ ui.delete_button(url_for('registration_delete', game_id=h.game_id, player_id=player.player_id),
+                     label='Unregister', small=true, confirm='Unregister from this game?', next=request.path) }}
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty("Hasn't signed up for any games yet.", url_for('games_list', status='scheduled'), "Find a game") }}
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Match history chart</h2></div>
+      {# Future: player match-history visualization renders into this element #}
+      <div id="player-history-viz" class="viz-placeholder chart" data-player-id="{{ player.player_id }}">
+        <span>Match history visualization coming soon</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Profile</h2>
+    <dl class="dl">
+      <dt>Player ID</dt><dd>#{{ player.player_id }}</dd>
+      <dt>Email</dt><dd>{{ player.email }}</dd>
+      <dt>Gender</dt><dd>{{ player.gender or '—' }}</dd>
+      <dt>Position</dt><dd>{{ player.position or '—' }}</dd>
+      <dt>Games</dt><dd>{{ history|length }}</dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}

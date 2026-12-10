@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% set editing = game is not none %}
+{# Venue can be pre-selected from a "Host a game here" link (?venue_id=) #}
+{% set sel_venue = game.venue_id if editing else (request.args.get('venue_id')|int(0)) %}
+{% block title %}{{ 'Edit game' if editing else 'Host a game' }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('games_list') }}">Games</a> /
+  {% if editing %}<a href="{{ url_for('games_detail', game_id=game.game_id) }}">Game #{{ game.game_id }}</a> / Edit{% else %}New{% endif %}
+</div>
+<div class="page-head">
+  <div>
+    <h1>{{ 'Edit game' if editing else 'Host a game' }}</h1>
+    {% if not editing %}<p>Set when and where. Players can register once it's created.</p>{% endif %}
+  </div>
+</div>
+
+<form class="card form-card" method="post"
+      action="{{ url_for('games_update', game_id=game.game_id) if editing else url_for('games_create') }}">
+  <div class="field-row">
+    <div class="field">
+      <label for="game_date">Date <span class="req">*</span></label>
+      <input type="date" id="game_date" name="game_date" required value="{{ game.game_date if editing else '' }}">
+    </div>
+    <div class="field">
+      <label for="start_time">Kick-off time <span class="req">*</span></label>
+      <input type="time" id="start_time" name="start_time" required value="{{ game.start_time[:5] if editing else '' }}">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="venue_id">Venue <span class="req">*</span></label>
+    <select id="venue_id" name="venue_id" required>
+      <option value="">— Choose a venue —</option>
+      {% for v in venues %}
+        <option value="{{ v.venue_id }}" {{ 'selected' if v.venue_id == sel_venue }}>{{ v.name }} ({{ v.city }}, {{ v.state }})</option>
+      {% endfor %}
+    </select>
+    <div class="hint">Don't see it? <a href="{{ url_for('venues_new') }}">Add a venue</a>.</div>
+  </div>
+
+  <div class="field">
+    <label for="organizer_id">Organizer <span class="req">*</span></label>
+    <select id="organizer_id" name="organizer_id" required>
+      <option value="">— Who's hosting? —</option>
+      {% for p in players %}
+        <option value="{{ p.player_id }}" {{ 'selected' if editing and p.player_id == game.organizer_id }}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="status">Status</label>
+    {{ ui.select('status', GAME_STATUSES, game.status if editing else 'scheduled') }}
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">{{ 'Save changes' if editing else 'Create game' }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('games_detail', game_id=game.game_id) if editing else url_for('games_list') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
