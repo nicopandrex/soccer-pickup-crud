@@ -104,44 +104,54 @@ PLAYER_HISTORY = """
     ORDER BY gm.game_date DESC, gm.start_time DESC
 """
 
+def get_player(player_id):
+    player = query(PLAYER_BY_ID, (player_id,), one=True)
+    if player is None:
+        abort(404)
+    
+    return player
+
+def player_form_values():
+    f = request.form
+    return (f['name'].strip(), f["email"].strip(), f.get("gender"), blank_to_none(f.get("position")))
+
 
 @app.before_request
 def load_me():
     """Needs: the player row for session['me'] (or None)."""
     g.me = None
     if "me" in session:
-        # TODO (SQL): look up the player by id
-        g.me = mock.find(mock.PLAYERS, "player_id", session["me"])
+        g.me = query(PLAYER_BY_ID, (session["me"],), one=True)
+        
         if g.me is None:          # player was deleted
             session.pop("me")
 
 
 @app.route("/me")
 def me():
-    """No profile yet -> create/choose screen. Otherwise -> my profile.
-    Needs: players (for the "I already have a profile" dropdown) when signed out;
-    my_games (my registrations, same shape as players_detail history) when signed in."""
     if g.me is None:
-        # TODO (SQL): all players, for the dropdown
-        return render_template("me/start.html", players=mock.PLAYERS)
-    # TODO (SQL): my registrations joined to game + venue
+        players = query("SELECT player_id, name. email FROM player ORDER BY name")
+        return render_template("me/start.html", players = players)
+    my_games = query(PLAYER_HISTORY, (g.me["player_id"],))
     my_games = mock.player_history(g.me["player_id"])
     return render_template("me/profile.html", my_games=my_games)
 
 
 @app.route("/me/create", methods=["POST"])
 def me_create():
-    """Form fields: name, email, gender, position."""
-    # TODO (SQL): INSERT the player, then use the new id below
-    new_id = mock.PLAYERS[0]["player_id"]  # placeholder for the inserted player's id
-    session["me"] = new_id
-    flash(f"Welcome, {request.form.get('name')}! Your profile is ready.", "success")
+    cursor = execute(
+        "INSERT INTO player (name, email, gender, position) VALUES (?, ?, ?, ?)",
+        player_form_values(),
+    )
+    session["me"] = cursor.lastrowid        #player_id
+    flash(f"Welcome, {request.form['name']}! Your profile is ready.", "success")
     return redirect(url_for("me"))
+
+
 
 
 @app.route("/me/select", methods=["POST"])
 def me_select():
-    """Form field: player_id. No SQL needed beyond what load_me does."""
     session["me"] = int(request.form["player_id"])
     flash("Signed in.", "success")
     return redirect(request.form.get("next") or url_for("me"))
@@ -149,10 +159,12 @@ def me_select():
 
 @app.route("/me/update", methods=["POST"])
 def me_update():
-    """Form fields: name, email, gender, position. Same UPDATE as players_update."""
+    """Update player info"""
     if g.me is None:
         return redirect(url_for("me"))
-    # TODO (SQL): UPDATE player WHERE player_id = g.me["player_id"]
+    execute("UPDATE player SET name = ?, email = ?, gender = ?, position = ? WHERE player_id = ?",
+        player_form_values() + (g.me["player_id"],),)
+    
     flash("Your profile was updated.", "success")
     return redirect(url_for("me"))
 
