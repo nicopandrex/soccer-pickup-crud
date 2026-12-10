@@ -11,8 +11,21 @@ Delete that import once your queries are wired up.
 from flask import (Flask, render_template, request, redirect, url_for, flash,
                    abort, session, g)
 
-import mock_data as mock  # TODO: remove once real queries are in place
+#import mock_data as mock  # TODO: remove once real queries are in place
+import os, sqlite3
 
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(os.path.join(app.root_path), "soccer.db")
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+@app.teardown_appcontext
+def close_db(e):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+        
 app = Flask(__name__)
 app.secret_key = "dev"  # needed for flash() messages
 
@@ -34,9 +47,7 @@ def inject_choices():
     )
 
 
-# ---------------------------------------------------------------- "me" (current user)
-# The site remembers which player you are via session["me"] (a player_id).
-# No passwords - it's just "who am I" for a pickup-game site.
+
 @app.before_request
 def load_me():
     """Needs: the player row for session['me'] (or None)."""
