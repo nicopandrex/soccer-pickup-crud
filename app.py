@@ -264,12 +264,32 @@ def players_delete(player_id):
     return redirect(url_for("players_list"))
 
 
-# ---------------------------------------------------------------- venues
+#  venues
+def get_venue(venue_id):
+    venue = query("SELECT * FROM venue WHERE venue_id = ?", (venue_id,), one=True)
+    if venue is None:
+        abort(404)
+    return venue
+
+
+def venue_form_values():
+    """(name, surface, street, city, state) from the form."""
+    f = request.form
+    return (f["name"].strip(), blank_to_none(f.get("surface")),
+            f["street"].strip(), f["city"].strip(), f["state"].strip().upper())
+    
+    
 @app.route("/venues")
 def venues_list():
-    """Needs: venues -> list of {venue_id, name, surface, street, city, state, game_count}."""
-    # TODO (SQL)
-    return render_template("venues/list.html", venues=mock.VENUES)
+    venues = query("""
+        SELECT v.venue_id, v.name, v.surface, v.street, v.city, v.state,
+               COUNT(gm.game_id) AS game_count
+        FROM venue v
+        LEFT JOIN game gm ON gm.venue_id = v.venue_id
+        GROUP BY v.venue_id
+        ORDER BY v.name
+    """)
+    return render_template("venues/list.html", venues=venues)
 
 
 @app.route("/venues/new")
@@ -279,41 +299,48 @@ def venues_new():
 
 @app.route("/venues", methods=["POST"])
 def venues_create():
-    """Form fields: name, surface, street, city, state."""
-    # TODO (SQL)
-    flash(f"Venue '{request.form.get('name')}' created.", "success")
+    execute(
+        "INSERT INTO venue (name, surface, street, city, state) VALUES (?, ?, ?, ?, ?)",
+        venue_form_values(),
+    )
+    flash(f"Venue '{request.form['name']}' created.", "success")
     return redirect(url_for("venues_list"))
 
 
 @app.route("/venues/<int:venue_id>")
 def venues_detail(venue_id):
-    """Needs: venue, games (games at this venue, same shape as games_list)."""
-    # TODO (SQL)
-    venue = mock.find(mock.VENUES, "venue_id", venue_id) or abort(404)
-    games = [g for g in mock.GAMES if g["venue_id"] == venue_id]
+    venue = get_venue(venue_id)
+    games = query(GAME_SELECT + " WHERE gm.venue_id = ? ORDER BY gm.game_date DESC",
+                  (venue_id,))
     return render_template("venues/detail.html", venue=venue, games=games)
 
 
 @app.route("/venues/<int:venue_id>/edit")
 def venues_edit(venue_id):
-    # TODO (SQL)
-    venue = mock.find(mock.VENUES, "venue_id", venue_id) or abort(404)
-    return render_template("venues/form.html", venue=venue)
+    return render_template("venues/form.html", venue=get_venue(venue_id))
 
 
 @app.route("/venues/<int:venue_id>/update", methods=["POST"])
 def venues_update(venue_id):
-    # TODO (SQL)
+    execute(
+        "UPDATE venue SET name = ?, surface = ?, street = ?, city = ?, state = ? "
+        "WHERE venue_id = ?",
+        venue_form_values() + (venue_id,),
+    )
     flash("Venue updated.", "success")
     return redirect(url_for("venues_detail", venue_id=venue_id))
 
-
 @app.route("/venues/<int:venue_id>/delete", methods=["POST"])
 def venues_delete(venue_id):
-    # TODO (SQL)
+    
+    used = query("SELECT COUNT(*) AS n FROM game WHERE venue_id = ?",
+                 (venue_id,), one=True)["n"]
+    if used:
+        flash(f"Can't delete: {used} game(s) are hosted at this venue.", "error")
+        return redirect(url_for("venues_detail", venue_id=venue_id))
+    execute("DELETE FROM venue WHERE venue_id = ?", (venue_id,))
     flash("Venue deleted.", "success")
     return redirect(url_for("venues_list"))
-
 
 # ---------------------------------------------------------------- games
 @app.route("/games")
