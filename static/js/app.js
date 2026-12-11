@@ -1,10 +1,10 @@
-// Confirm before submitting any destructive form (forms with data-confirm).
+// data confirm on forms
 document.addEventListener("submit", (e) => {
   const msg = e.target.dataset.confirm;
   if (msg && !window.confirm(msg)) e.preventDefault();
 });
 
-// Client-side table filter: <input data-filter-table="tableId">
+// table filtering
 document.querySelectorAll("[data-filter-table]").forEach((input) => {
   const table = document.getElementById(input.dataset.filterTable);
   if (!table) return;

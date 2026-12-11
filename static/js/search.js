@@ -1,11 +1,10 @@
-// Query builder for the Player Search page.
-// Each condition row submits field[], op[], value[] (parallel lists).
+// Query builder for the Player Search page in app.py
 (() => {
   const cfg = JSON.parse(document.getElementById("search-config").textContent);
   const container = document.getElementById("conditions");
   const emptyMsg = document.getElementById("no-conditions");
 
-  // Build [{value, label}] for dropdown-type fields.
+  // Build value, label for dropdownw
   function choicesFor(type) {
     const o = cfg.options;
     if (type === "venue") return o.venue_ids.map((id, i) => ({ value: id, label: o.venue[i] }));
@@ -58,7 +57,7 @@
       valueSlot.innerHTML = "";
       const input = buildValueInput(type, keepValue);
       valueSlot.appendChild(input);
-      // "is empty" needs no value
+      //if using is empty a value isnt needed
       const toggle = () => (input.style.visibility = opSel.value === "is empty" ? "hidden" : "visible");
       opSel.onchange = toggle;
       toggle();
@@ -79,7 +78,7 @@
 
   document.getElementById("add-condition").addEventListener("click", () => addRow());
 
-  // Restore previous conditions after a search, or start with one blank row.
+  // restor after searh
   if (cfg.conditions.length) cfg.conditions.forEach(([f, o, v]) => addRow(f, o, v));
   else addRow();
 })();

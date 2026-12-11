@@ -238,7 +238,7 @@ def players_update(player_id):
 
 @app.route("/players/<int:player_id>/delete", methods=["POST"])
 def players_delete(player_id):
-    # A game must have an organizer (organizer_id is NOT NULL), so block the delete.
+    # A game must have an organizer 
     organized = query("SELECT COUNT(*) AS n FROM game WHERE organizer_id = ?",
                       (player_id,), one=True)["n"]
     if organized:
@@ -395,7 +395,7 @@ def games_detail(game_id):
         WHERE r.game_id = ?
         ORDER BY r.signup_time
     """, (game_id,))
-    # dicts, not sqlite3.Row: the template turns the roster into JSON for the field viz
+    # dictionaries
     registrations = [dict(r) for r in roster]
 
     available = query("""
@@ -472,9 +472,9 @@ def registration_delete(game_id, player_id):
     flash("Player unregistered.", "success")
     return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
 
-# ---------------------------------------------------------------- player search
+# player search
 SEARCH_FIELDS = {
-    #User-defined queries (use user input to create/execute queries)
+    #User-defined queries 
     "name":         ("Name",                "text",   ["contains", "equals", "starts with"]),
     "email":        ("Email",               "text",   ["contains", "equals", "ends with"]),
     "gender":       ("Gender",              "gender", ["is", "is not"]),
@@ -528,7 +528,7 @@ def build_condition(field, op, value):
     if field in ("gender", "position"):
         if op == "is":
             return f"p.{field} = ?", [value]
-        return f"(p.{field} <> ? OR p.{field} IS NULL)", [value]          # "is not"
+        return f"(p.{field} <> ? OR p.{field} IS NULL)", [value]         #is not
 
     if field == "games_played":
         return f"p.games_played {op} ?", [int(value)]
