@@ -16,6 +16,7 @@
 </div>
 
 <div class="grid-side">
+  <div>
   <div class="card">
     <div class="card-head">
       <h2>My games</h2>
@@ -49,6 +50,13 @@
     {% endif %}
   </div>
 
+  <div class="card">
+    <div class="card-head"><h2>Match history chart</h2></div>
+    <div id="player-history-viz" class="viz-placeholder chart"><span>Loading chart…</span></div>
+    <script type="application/json" id="history-data">{{ history_json|tojson }}</script>
+  </div>
+  </div>
+
   <form class="card" method="post" action="{{ url_for('me_update') }}">
     <h2>My info</h2>
     {% set player = me %}
@@ -59,3 +67,4 @@
   </form>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/history.js') }}"></script>{% endblock %}

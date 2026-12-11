@@ -123,7 +123,8 @@ def me():
         players = query("SELECT player_id, name, email FROM player ORDER BY name")
         return render_template("me/start.html", players = players)
     my_games = query(PLAYER_HISTORY, (g.me["player_id"],))
-    return render_template("me/profile.html", my_games=my_games)
+    return render_template("me/profile.html", my_games=my_games,
+                           history_json=[dict(h) for h in my_games])
 
 
 @app.route("/me/create", methods=["POST"])
@@ -218,12 +219,13 @@ def players_create():
 def players_detail(player_id):
     player = get_player(player_id)
     history = query(PLAYER_HISTORY, (player_id,))
-    return render_template("players/detail.html", player=player, history=history)
+    return render_template("players/detail.html", player=player, history=history,
+                           history_json=[dict(h) for h in history])
 
 
 @app.route("/players/<int:player_id>/edit")
 def players_edit(player_id):
-    return render_template("players/form.html", player=get_player_or_404(player_id))
+    return render_template("players/form.html", player=get_player(player_id))
 
 
 @app.route("/players/<int:player_id>/update", methods=["POST"])

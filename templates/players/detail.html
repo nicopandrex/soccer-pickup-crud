@@ -49,10 +49,10 @@
 
     <div class="card">
       <div class="card-head"><h2>Match history chart</h2></div>
-      {# Future: player match-history visualization renders into this element #}
       <div id="player-history-viz" class="viz-placeholder chart" data-player-id="{{ player.player_id }}">
-        <span>Match history visualization coming soon</span>
+        <span>Loading chart…</span>
       </div>
+      <script type="application/json" id="history-data">{{ history_json|tojson }}</script>
     </div>
   </div>
 
@@ -68,3 +68,4 @@
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/history.js') }}"></script>{% endblock %}

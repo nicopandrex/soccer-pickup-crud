@@ -62,10 +62,10 @@
         <span><span class="team-chip team-red">Red {{ game.red_count }}</span>
               <span class="team-chip team-blue">Blue {{ game.blue_count }}</span></span>
       </div>
-      {# Future: red/blue jersey field visualization renders into this element.
-         Roster data is embedded below as JSON so the viz script can use it. #}
-      <div id="field-viz" class="viz-placeholder" data-game-id="{{ game.game_id }}">
-        <span>Field visualization coming soon</span>
+      {# static/js/field.js renders the pitch into this element from the roster JSON below. #}
+      <div id="field-viz" class="viz-placeholder" data-game-id="{{ game.game_id }}"
+           {% if me %}data-me-id="{{ me.player_id }}"{% endif %}>
+        <span>Loading line-up…</span>
       </div>
       <script type="application/json" id="roster-data">{{ registrations|tojson }}</script>
     </div>
@@ -165,3 +165,4 @@
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/field.js') }}"></script>{% endblock %}
