@@ -80,15 +80,15 @@ def blank_to_none(value):
 
 #Game selection  and other shared queries
 
-GAME_SELECT = """SELECT g.game_id, g.game_date, g.start_time, g.status, g.venue_id,
-       v.name AS venue_name, g.organizer_id, p.name AS organizer_name,
+GAME_SELECT = """SELECT gm.game_id, gm.game_date, gm.start_time, gm.status, gm.venue_id,
+       v.name AS venue_name, gm.organizer_id, p.name AS organizer_name,
        (SELECT COUNT(*) FROM registration r
-         WHERE r.game_id = g.game_id AND r.team = 'Red'  AND r.status = 'registered') AS red_count,
+         WHERE r.game_id = gm.game_id AND r.team = 'Red'  AND r.status = 'registered') AS red_count,
        (SELECT COUNT(*) FROM registration r
-         WHERE r.game_id = g.game_id AND r.team = 'Blue' AND r.status = 'registered') AS blue_count
-FROM game g
-LEFT JOIN venue  v ON v.venue_id  = g.venue_id
-LEFT JOIN player p ON p.player_id = g.organizer_id"""
+         WHERE r.game_id = gm.game_id AND r.team = 'Blue' AND r.status = 'registered') AS blue_count
+FROM game gm
+LEFT JOIN venue  v ON v.venue_id  = gm.venue_id
+LEFT JOIN player p ON p.player_id = gm.organizer_id"""
 
 PLAYER_BY_ID = "SELECT * FROM player where player_id = ?"
 
@@ -179,7 +179,7 @@ def me_signout():
 #dashboard
 @app.route("/")
 @app.route("/")
-def index():
+def index(): #default overview page
     upcoming = query(GAME_SELECT +
                      " WHERE gm.status = 'scheduled' ORDER BY gm.game_date, gm.start_time")
     stats = query("""
@@ -447,7 +447,41 @@ def games_delete(game_id):
     db.commit()
     flash("Game deleted.", "success")
     return redirect(url_for("games_list"))
+#Registration Sql parts
 
+
+@app.route("/games/<int:game_id>/register", methods=["POST"])
+def registration_create(game_id):
+    f = request.form
+    try:
+        execute(
+            "INSERT INTO registration (game_id, player_id, team, status, signup_time) "
+            "VALUES (?, ?, ?, ?, datetime('now', 'localtime'))",
+            (game_id, int(f["player_id"]), f["team"], f.get("status") or "registered"),
+        )
+        flash("Player registered.", "success")
+    except sqlite3.IntegrityError:
+        # composite pk of playerid and gameid
+        flash("That player is already registered for this game.", "error")
+    return redirect(url_for("games_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/registrations/<int:player_id>/update", methods=["POST"])
+def registration_update(game_id, player_id):
+    execute(
+        "UPDATE registration SET team = ?, status = ? WHERE game_id = ? AND player_id = ?",
+        (request.form["team"], request.form["status"], game_id, player_id),
+    )
+    flash("Registration updated.", "success")
+    return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/registrations/<int:player_id>/delete", methods=["POST"])
+def registration_delete(game_id, player_id):
+    execute("DELETE FROM registration WHERE game_id = ? AND player_id = ?",
+            (game_id, player_id))
+    flash("Player unregistered.", "success")
+    return redirect(request.form.get("next") or url_for("games_detail", game_id=game_id))
 
 # ---------------------------------------------------------------- player search
 SEARCH_FIELDS = {
