@@ -508,7 +508,7 @@ TEXT_OPS = { #lookup table for name and email
 
 
 def build_condition(field, op, value):
-    """Turn one search row into (sql_fragment, [params])
+    """Turn one search row into params
     out of fields and operators from SEARCH_FIELDS"""
     if field not in SEARCH_FIELDS or op not in SEARCH_FIELDS[field][2]:
         return None
