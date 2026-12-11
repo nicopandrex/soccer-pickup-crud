@@ -485,7 +485,7 @@ def registration_delete(game_id, player_id):
 
 # ---------------------------------------------------------------- player search
 SEARCH_FIELDS = {
-    # key: (label, input type, operators)
+    #User-defined queries (use user input to create/execute queries)
     "name":         ("Name",                "text",   ["contains", "equals", "starts with"]),
     "email":        ("Email",               "text",   ["contains", "equals", "ends with"]),
     "gender":       ("Gender",              "gender", ["is", "is not"]),
@@ -499,28 +499,118 @@ SEARCH_FIELDS = {
 SORT_FIELDS = {"name": "Name", "games_played": "Games played",
                "position": "Position", "player_id": "Player ID"}
 
+SEARCH_BASE = """
+SELECT * FROM (
+    SELECT p.player_id, p.name, p.email, p.gender, p.position,
+           (SELECT COUNT(*) FROM registration r
+             WHERE r.player_id = p.player_id AND r.status = 'registered') AS games_played
+    FROM player p
+) AS p"""
+
+# these functions turn the user search blocks into the WHERE section of a sql query
+TEXT_OPS = { #lookup table for name and email
+    "contains":    ("LIKE", "%{}%"),
+    "equals":      ("=",    "{}"),
+    "starts with": ("LIKE", "{}%"),
+    "ends with":   ("LIKE", "%{}"),
+}
+
+
+def build_condition(field, op, value):
+    """Turn one search row into (sql_fragment, [params])
+    out of fields and operators from SEARCH_FIELDS"""
+    if field not in SEARCH_FIELDS or op not in SEARCH_FIELDS[field][2]:
+        return None
+
+    if op == "is empty":
+        return f"(p.{field} IS NULL OR p.{field} = '')", []
+
+    value = (value or "").strip()
+    if value == "":
+        return None
+    
+    #checking all the fields
+
+    if field in ("name", "email"):
+        sql_op, pattern = TEXT_OPS[op]
+        nocase = " COLLATE NOCASE" if sql_op == "=" else ""
+        return f"p.{field} {sql_op} ?{nocase}", [pattern.format(value)]
+
+    if field in ("gender", "position"):
+        if op == "is":
+            return f"p.{field} = ?", [value]
+        return f"(p.{field} <> ? OR p.{field} IS NULL)", [value]          # "is not"
+
+    if field == "games_played":
+        return f"p.games_played {op} ?", [int(value)]
+
+    if field == "team":
+        return ("EXISTS (SELECT 1 FROM registration r "
+                "WHERE r.player_id = p.player_id AND r.team = ?)"), [value]
+
+    if field == "reg_status":
+        return ("EXISTS (SELECT 1 FROM registration r "
+                "WHERE r.player_id = p.player_id AND r.status = ?)"), [value]
+
+    if field == "venue":
+        return ("EXISTS (SELECT 1 FROM registration r "
+                "JOIN game gm ON gm.game_id = r.game_id "
+                "WHERE r.player_id = p.player_id AND gm.venue_id = ?)"), [int(value)]
+
+    if field == "game":
+        exists = "EXISTS" if op == "is" else "NOT EXISTS"
+        return (f"{exists} (SELECT 1 FROM registration r "
+                "WHERE r.player_id = p.player_id AND r.game_id = ?)"), [int(value)]
+
+    return None
+   
 
 @app.route("/search")
 def search():
-    """Query builder. Request args (all lists are parallel, one per condition row):
-        field[] , op[] , value[]   -> the user's conditions
-        match   -> 'all' (AND) | 'any' (OR)
-        sort, order ('asc'|'desc'), limit
-    Needs: results (players_list shape) and optionally sql_preview (the
-    generated query string, shown to the user - great for a DB class demo).
-    """
     conditions = list(zip(request.args.getlist("field[]"),
                           request.args.getlist("op[]"),
                           request.args.getlist("value[]")))
     searched = "match" in request.args
-    # TODO (SQL): build a parameterized query from `conditions`
-    results = mock.PLAYERS if searched else []
-    sql_preview = None
+    results, sql_preview = [], None
+
+    if searched:
+        where, params = [], []
+        for field, op, value in conditions:
+            try:
+                cond = build_condition(field, op, value)
+            except ValueError:         
+                cond = None
+            if cond:
+                where.append(cond[0])
+                params.extend(cond[1])
+
+        sql = SEARCH_BASE
+        if where:
+            joiner = " AND " if request.args.get("match") == "all" else " OR "
+            sql += "\nWHERE " + joiner.join(where)
+
+        # Column names 
+        sort = request.args.get("sort", "name")
+        if sort not in SORT_FIELDS:
+            sort = "name"
+        order = "DESC" if request.args.get("order") == "desc" else "ASC"
+        try:
+            limit = max(1, int(request.args.get("limit", 50)))
+        except ValueError:
+            limit = 50
+
+        sql += f"\nORDER BY p.{sort} {order}\nLIMIT ?"
+        params.append(limit)
+
+        results = query(sql, params)
+        sql_preview = f"{sql}\n\n-- params: {params}"
+
+    venues = query("SELECT venue_id, name FROM venue ORDER BY name")
+    games = query("SELECT game_id, game_date FROM game ORDER BY game_date")
     return render_template(
         "search.html", fields=SEARCH_FIELDS, sort_fields=SORT_FIELDS,
         conditions=conditions, searched=searched, results=results,
-        sql_preview=sql_preview, venues=mock.VENUES, games=mock.GAMES,
-        args=request.args,
+        sql_preview=sql_preview, venues=venues, games=games, args=request.args,
     )
 
 
