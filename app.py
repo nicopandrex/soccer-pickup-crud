@@ -1,17 +1,7 @@
-"""
-Pickup Soccer - Flask front end.
 
-Every route below is a STUB. The templates are finished; each route only
-needs the data described in its docstring. Wherever you see `# TODO (SQL)`
-replace the mock data / no-op with your own query against soccer.db.
-
-Mock data lives in mock_data.py so the UI renders before the backend exists.
-Delete that import once your queries are wired up.
-"""
 from flask import (Flask, render_template, request, redirect, url_for, flash,
                    abort, session, g)
 
-#import mock_data as mock  # TODO: remove once real queries are in place
 import os, sqlite3
 
 app = Flask(__name__)
@@ -130,10 +120,9 @@ def load_me():
 @app.route("/me")
 def me():
     if g.me is None:
-        players = query("SELECT player_id, name. email FROM player ORDER BY name")
+        players = query("SELECT player_id, name, email FROM player ORDER BY name")
         return render_template("me/start.html", players = players)
     my_games = query(PLAYER_HISTORY, (g.me["player_id"],))
-    my_games = mock.player_history(g.me["player_id"])
     return render_template("me/profile.html", my_games=my_games)
 
 
@@ -178,7 +167,7 @@ def me_signout():
 
 #dashboard
 @app.route("/")
-@app.route("/")
+
 def index(): #default overview page
     upcoming = query(GAME_SELECT +
                      " WHERE gm.status = 'scheduled' ORDER BY gm.game_date, gm.start_time")
@@ -227,7 +216,7 @@ def players_create():
 
 @app.route("/players/<int:player_id>")
 def players_detail(player_id):
-    player = get_player_or_404(player_id)
+    player = get_player(player_id)
     history = query(PLAYER_HISTORY, (player_id,))
     return render_template("players/detail.html", player=player, history=history)
 
